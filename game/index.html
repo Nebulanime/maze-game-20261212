@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#02080b">
+  <meta name="description" content="Lantern Depths — descend twelve procedural lighthouse vaults, gather four tools, and relight the beacon.">
+  <title>LANTERN DEPTHS — 12 Floors, 4 Tools, 1 Way Out</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="game" aria-label="Lantern Depths maze game">
+    <canvas id="scene" aria-label="Maze view"></canvas>
+
+    <div id="hud" aria-live="polite">
+      <header class="hud-top">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">
+            <span class="brand-flame"></span>
+          </span>
+          <div class="brand-copy">
+            <h1>LANTERN DEPTHS</h1>
+            <p>12 FLOORS · 4 TOOLS · 1 WAY OUT</p>
+          </div>
+        </div>
+
+        <div class="run-core">
+          <div class="run-labels">
+            <span id="floor-label">FLOOR 1 / 12</span>
+            <span id="depth-theme">FLOODED TEAL</span>
+          </div>
+          <div id="timer" class="timer">00:00.0</div>
+          <div class="run-numbers">
+            <span>STEPS <b id="steps">0</b></span>
+            <span>SCORE <b id="score">0</b></span>
+            <span>BEST <b id="best">--:--.-</b></span>
+          </div>
+        </div>
+
+        <div class="map-column">
+          <div class="minimap-frame">
+            <canvas id="minimap" width="220" height="164" aria-label="Explored vault map"></canvas>
+            <div class="minimap-caption"><span>VAULT MAP</span><span id="map-pct">0%</span></div>
+          </div>
+          <div class="threat-row"><span class="pip"></span><span id="threat-label">WARDENS 0</span><span id="survey-chip" class="hidden">SURVEY</span></div>
+        </div>
+      </header>
+
+      <aside class="hud-left">
+        <section class="oil-panel panel">
+          <div class="panel-label"><span>LANTERN OIL</span><b id="oil-pct">100%</b></div>
+          <div class="oil-track"><div id="oil-fill" class="oil-fill"></div><div class="oil-wick"></div></div>
+          <div class="oil-note">light shrinks when low</div>
+        </section>
+
+        <section class="inventory panel" aria-label="Tools">
+          <div class="tool-card" data-tool="key">
+            <span class="tool-icon key-icon" aria-hidden="true"></span>
+            <span class="tool-copy"><b id="inv-key">0</b><small>KEYS</small></span>
+            <kbd>auto</kbd>
+          </div>
+          <div class="tool-card" data-tool="bomb">
+            <span class="tool-icon bomb-icon" aria-hidden="true"></span>
+            <span class="tool-copy"><b id="inv-bomb">0</b><small>BOMBS</small></span>
+            <kbd>B</kbd>
+          </div>
+          <div class="tool-card" data-tool="survey">
+            <span class="tool-icon survey-icon" aria-hidden="true"></span>
+            <span class="tool-copy"><b id="inv-survey">0</b><small>SURVEY</small></span>
+            <kbd>Q</kbd>
+          </div>
+          <div class="tool-card" data-tool="gem">
+            <span class="tool-icon gem-icon" aria-hidden="true"></span>
+            <span class="tool-copy"><b id="inv-gem">0</b><small>GEMS</small></span>
+            <kbd>cache</kbd>
+          </div>
+        </section>
+
+        <section class="floor-panel panel">
+          <span class="panel-label">FLOOR OBJECTIVE</span>
+          <p id="objective">Find the teal beacon. Fill the map. Keep the flame alive.</p>
+          <div class="floor-progress"><span id="floor-progress-fill"></span></div>
+          <div class="floor-progress-copy"><span id="floor-progress-text">0 / 5 GEMS</span><span id="descent-count">1 DESCENT</span></div>
+        </section>
+      </aside>
+
+      <div id="compass" class="compass">
+        <div id="compass-arrow" class="compass-arrow" aria-hidden="true">▲</div>
+        <div class="compass-copy"><b id="compass-distance">0 m</b><span>BEACON</span></div>
+      </div>
+
+      <div id="banner" class="banner" role="status">
+        <div class="banner-rule"><span></span><em>DESCENT</em><span></span></div>
+        <h2 id="banner-title">FLOOR 1 — THE SILT GATE</h2>
+        <p id="banner-mechanic">Your lantern reveals the vault.</p>
+      </div>
+
+      <div id="callout" class="callout hidden">
+        <strong id="callout-title">A COLD DRAFT</strong>
+        <span id="callout-text">Dead end. Something glitters in the dark.</span>
+      </div>
+
+      <div id="toast-stack" class="toast-stack"></div>
+
+      <div class="hud-bottom">
+        <div class="controls-strip">
+          <span><kbd>WASD</kbd> move</span>
+          <span><kbd>CLICK</kbd> path</span>
+          <span><kbd>B</kbd> bomb</span>
+          <span><kbd>Q</kbd> survey</span>
+          <span><kbd>ESC</kbd> pause</span>
+          <span><kbd>M</kbd> mute</span>
+        </div>
+        <div class="run-status"><span id="status-dot" class="status-dot"></span><span id="status-text">LANTERN LIT</span></div>
+      </div>
+    </div>
+
+    <div id="touch-controls" class="touch-controls" aria-label="Touch controls">
+      <div class="touch-pad">
+        <button data-key="KeyW" class="touch-up" aria-label="Up">▲</button>
+        <button data-key="KeyA" class="touch-left" aria-label="Left">◀</button>
+        <button data-key="KeyS" class="touch-down" aria-label="Down">▼</button>
+        <button data-key="KeyD" class="touch-right" aria-label="Right">▶</button>
+      </div>
+      <div class="touch-actions">
+        <button data-action="bomb">BOMB</button>
+        <button data-action="survey">SURVEY</button>
+        <button data-action="pause">PAUSE</button>
+      </div>
+    </div>
+
+    <div id="menu" class="overlay menu-overlay" role="dialog" aria-modal="true" aria-label="Lantern Depths main menu">
+      <div class="menu-vignette"></div>
+      <div class="menu-shell">
+        <div class="menu-kicker"><span class="kicker-line"></span> A FLOODED LIGHTHOUSE VAULT <span class="kicker-line"></span></div>
+        <h2 class="menu-title">LANTERN<span>DEPTHS</span></h2>
+        <p class="menu-tagline">12 floors · 4 tools · 1 way out</p>
+        <p class="menu-lede">The beacon above has drowned in black water. Carry the last flame down through twelve shifting vaults — map the dark, spend your tools, and climb back into the light.</p>
+
+        <div class="menu-actions">
+          <button id="start-btn" class="primary-btn"><span>DESCEND INTO THE VAULT</span><small>START A NEW RUN</small></button>
+          <button id="continue-btn" class="secondary-btn hidden">CONTINUE <small id="continue-floor">FLOOR 1</small></button>
+        </div>
+
+        <div class="menu-grid">
+          <section class="menu-block">
+            <h3>DIFFICULTY</h3>
+            <div id="difficulty-select" class="segmented">
+              <button data-difficulty="calm">CALM<small>learn the dark</small></button>
+              <button data-difficulty="standard" class="selected">STANDARD<small>the intended descent</small></button>
+              <button data-difficulty="brutal">BRUTAL<small>hungry flame</small></button>
+            </div>
+            <p id="difficulty-note" class="menu-note">The intended descent. Tight but fair.</p>
+          </section>
+
+          <section class="menu-block">
+            <h3>FLOOR SELECT</h3>
+            <div id="floor-select" class="floor-select"></div>
+            <p class="menu-note">Deepest unlocked: <b id="unlocked-label">FLOOR 1</b></p>
+          </section>
+        </div>
+
+        <section class="howto">
+          <h3>HOW TO PLAY</h3>
+          <div class="howto-grid">
+            <article><span>01</span><b>READ THE DARK</b><p>Explored corridors stay gold on the vault map. The teal beacon and its compass arrow lead you down.</p></article>
+            <article><span>02</span><b>SPEND WISELY</b><p>Keys open gates, bombs break cracked walls, surveys reveal the floor, ladders and runes rewrite your route.</p></article>
+            <article><span>03</span><b>KEEP THE FLAME</b><p>Oil drains with time and wrong turns. Wardens and spikes take more. Dead-end caches may pay for the detour.</p></article>
+          </div>
+        </section>
+
+        <footer class="menu-footer">
+          <span><kbd>WASD</kbd> / <kbd>ARROWS</kbd> move</span>
+          <span><kbd>CLICK</kbd> pathfind</span>
+          <span><kbd>B</kbd> bomb</span>
+          <span><kbd>Q</kbd> survey</span>
+          <span><kbd>ESC</kbd> pause</span>
+          <span id="mute-state">SOUND ON</span>
+          <span class="seed-label">SEED <b id="menu-seed">—</b></span>
+        </footer>
+      </div>
+    </div>
+
+    <div id="pause" class="overlay pause-overlay hidden" role="dialog" aria-modal="true" aria-label="Paused">
+      <div class="modal small-modal">
+        <span class="modal-kicker">THE FLAME HOLDS</span>
+        <h2>PAUSED</h2>
+        <div class="modal-stats">
+          <div><b id="pause-floor">FLOOR 1</b><span>DEPTH</span></div>
+          <div><b id="pause-time">00:00.0</b><span>RUN TIME</span></div>
+          <div><b id="pause-score">0</b><span>SCORE</span></div>
+        </div>
+        <button id="resume-btn" class="primary-btn compact">RESUME DESCENT</button>
+        <button id="restart-btn" class="secondary-btn compact">RESTART FLOOR</button>
+        <button id="pause-menu-btn" class="text-btn">ABANDON TO MENU</button>
+      </div>
+    </div>
+
+    <div id="finish" class="overlay finish-overlay hidden" role="dialog" aria-modal="true" aria-label="Beacon relit">
+      <div class="finish-rays"></div>
+      <div class="modal finish-modal">
+        <span class="modal-kicker">THE BEACON BURNS AGAIN</span>
+        <h2>VAULT LIT</h2>
+        <p class="finish-sub">Twelve floors, one flame, and a way out of the dark.</p>
+        <div class="grade-wrap">
+          <div id="final-grade" class="grade">S</div>
+          <div><span>RUN GRADE</span><b id="grade-note">Flawless keeper</b></div>
+        </div>
+        <div class="final-stats">
+          <div><span>FINAL TIME</span><b id="final-time">00:00.0</b></div>
+          <div><span>STEPS</span><b id="final-steps">0</b></div>
+          <div><span>GEMS</span><b id="final-gems">0 / 0</b></div>
+          <div><span>SCORE</span><b id="final-score">0</b></div>
+          <div><span>OIL LEFT</span><b id="final-oil">0%</b></div>
+          <div><span>BEST</span><b id="final-best">--:--.-</b></div>
+        </div>
+        <div class="finish-actions">
+          <button id="again-btn" class="primary-btn compact">DESCEND AGAIN</button>
+          <button id="finish-menu-btn" class="secondary-btn compact">VAULT MENU</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="gameover" class="overlay gameover-overlay hidden" role="dialog" aria-modal="true" aria-label="Run ended">
+      <div class="modal small-modal">
+        <span class="modal-kicker danger-kicker">THE LANTERN GUTTERS</span>
+        <h2>OIL SPENT</h2>
+        <p class="finish-sub">The dark closes in. Your mapped corridors remain for the next keeper.</p>
+        <div class="modal-stats">
+          <div><b id="over-floor">FLOOR 1</b><span>DEEPEST</span></div>
+          <div><b id="over-time">00:00.0</b><span>RUN TIME</span></div>
+          <div><b id="over-score">0</b><span>SCORE</span></div>
+        </div>
+        <button id="retry-btn" class="primary-btn compact">RELIGHT THE FLAME</button>
+        <button id="over-menu-btn" class="text-btn">ABANDON TO MENU</button>
+      </div>
+    </div>
+
+    <div id="rotate-hint" class="rotate-hint">TURN THE LENS — LANDSCAPE WORKS BEST</div>
+  </main>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
